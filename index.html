@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Globe Dodge</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #03040a;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  #gameContainer {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+  .overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    text-align: center;
+    z-index: 10;
+  }
+  .overlay h1 {
+    font-size: 38px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    margin-bottom: 6px;
+    text-shadow: 0 0 20px rgba(120,160,255,0.6);
+  }
+  .overlay h1 .globe-emoji {
+    display: inline-block;
+    animation: spin 4s linear infinite;
+  }
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  .overlay p.subtitle {
+    font-size: 14px;
+    opacity: 0.6;
+    margin-bottom: 28px;
+    letter-spacing: 0.5px;
+  }
+  .bigScore {
+    font-size: 64px;
+    font-weight: 800;
+    margin: 4px 0;
+    text-shadow: 0 0 24px rgba(120,160,255,0.5);
+  }
+  .label {
+    font-size: 13px;
+    opacity: 0.5;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 24px;
+  }
+  .bestRow {
+    display: flex;
+    gap: 28px;
+    margin-bottom: 30px;
+    font-size: 14px;
+    opacity: 0.75;
+  }
+  .bestRow strong {
+    font-size: 18px;
+    display: block;
+    opacity: 1;
+  }
+  button.playBtn {
+    background: linear-gradient(135deg, #5b7cfa, #8a5bfa);
+    color: #fff;
+    border: none;
+    padding: 16px 48px;
+    font-size: 18px;
+    font-weight: 700;
+    border-radius: 30px;
+    box-shadow: 0 8px 24px rgba(90,100,250,0.4);
+    letter-spacing: 0.5px;
+  }
+  button.playBtn:active {
+    transform: scale(0.96);
+  }
+  .hint {
+    margin-top: 22px;
+    font-size: 12px;
+    opacity: 0.4;
+  }
+  #hud {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 5;
+    pointer-events: none;
+  }
+  #hud .scoreDisplay {
+    color: #fff;
+    font-size: 26px;
+    font-weight: 800;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.5);
+  }
+  #hud .liveBest {
+    color: #fff;
+    font-size: 12px;
+    opacity: 0.55;
+    font-weight: 600;
+    text-align: right;
+  }
+  .hidden {
+    display: none !important;
+  }
+  #flashWarning {
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle, rgba(255,60,60,0) 0%, rgba(255,30,30,0.25) 100%);
+    pointer-events: none;
+    opacity: 0;
+    z-index: 4;
+  }
+</style>
+</head>
+<body>
+<div id="gameContainer">
+  <canvas id="gameCanvas"></canvas>
+  <div id="flashWarning"></div>
+
+  <div id="hud" class="hidden">
+    <div class="scoreDisplay" id="liveScore">0</div>
+    <div class="liveBest" id="liveBest">BEST: 0</div>
+  </div>
+
+  <div class="overlay" id="startScreen">
+    <h1><span class="globe-emoji">🌍</span> GLOBE DODGE</h1>
+    <p class="subtitle">Drag the globe. Dodge the planets. Survive.</p>
+    <div class="bestRow">
+      <div>BEST SCORE<strong id="menuBest">0</strong></div>
+    </div>
+    <button class="playBtn" id="startBtn">PLAY</button>
+    <div class="hint">Touch and drag anywhere to move</div>
+  </div>
+
+  <div class="overlay hidden" id="gameOverScreen">
+    <p class="label">GAME OVER</p>
+    <div class="bigScore" id="finalScore">0</div>
+    <div class="bestRow">
+      <div>BEST<strong id="gameOverBest">0</strong></div>
+      <div>TIME<strong id="finalTime">0s</strong></div>
+    </div>
+    <button class="playBtn" id="retryBtn">PLAY AGAIN</button>
+  </div>
+</div>
+
+<script>
+  // ------------------------------------------------------------------
+  // CONFIG: if this game is hosted on a different domain than the
+  // backend (e.g. game on GitHub Pages, backend on Render/Railway),
+  // set the backend's full URL here. Leave as null if the SAME backend
+  // server is also serving this game file (same-origin), since then a
+  // relative path works automatically.
+  // Example: window.GLOBE_DODGE_BACKEND_URL = 'https://your-app.onrender.com';
+  // ------------------------------------------------------------------
+  window.GLOBE_DODGE_BACKEND_URL = null;
+</script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="game.js"></script>
+<script src="telegram-bridge.js"></script>
+</body>
+</html>
